@@ -47,6 +47,12 @@
   .done h2{color:var(--ink)}
   .tel{color:var(--ink);font-weight:bold}
   .tel a{color:var(--ink)}
+  .kgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  .kgrid button{border:1px solid var(--main);background:#fff;color:var(--main);border-radius:10px;padding:8px 2px;font-size:14px;font-weight:bold;line-height:1.2}
+  .kgrid button small{display:block;font-size:10px;font-weight:normal;color:var(--sub)}
+  .kgrid button:disabled{border-color:var(--line);color:var(--ng)}
+  .kchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .kchips button{border:0;background:var(--main);color:#fff;border-radius:16px;padding:6px 12px;font-size:14px;font-weight:bold}
   .kid{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--line)}
   .kid:last-of-type{border-bottom:0}
   .kid span small{display:block;color:var(--sub);font-size:11px}
@@ -99,10 +105,9 @@
   </div>
 
   <div class="card">
-    <h2>お子様<small>上の人数のうち（いなければ0のまま）</small></h2>
-    <div class="kid"><span>小学校低学年</span><div class="step" data-k="kidsLow"><button>−</button><b>0</b><button>＋</button></div></div>
-    <div class="kid"><span>幼児<small>1歳〜未就学のお子様</small></span><div class="step" data-k="kidsInfant"><button>−</button><b>0</b><button>＋</button></div></div>
-    <div class="kid"><span>乳児<small>1歳未満</small></span><div class="step" data-k="kidsBaby"><button>−</button><b>0</b><button>＋</button></div></div>
+    <h2>お子様<small>上の人数のうち、お子様1人ずつ押してください（いなければ押さなくてOK）</small></h2>
+    <div class="kgrid" id="kgrid"></div>
+    <div class="kchips" id="kchips"></div>
   </div>
 
   <div class="card">
@@ -154,27 +159,27 @@ const MAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const $ = id => document.getElementById(id);
 const WEEK = ['日','月','火','水','木','金','土'];
-const S = { date:null, time:null, people:null, seat:null, kidsLow:0, kidsInfant:0, kidsBaby:0, plan:'' };
-const kidsSum = () => S.kidsLow + S.kidsInfant + S.kidsBaby;
+const S = { date:null, time:null, people:null, seat:null, kids:[], kidsLow:0, kidsInfant:0, kidsBaby:0, plan:'' };
+// お子様：押した順に1人ずつ。数字は「今年度 − 生まれ年度」（iPadの予約アプリと同じ区切り）
+const KOPT = [['乳児','0歳',1],['1歳','',2],['2歳','',3],['幼児','3〜5歳',5],['小1','',7],['小2','',8],['小3','',9],['小4','',10],['小5','',11],['小6','',12]];
+const FY = () => { const t = new Date(); return t.getMonth() >= 3 ? t.getFullYear() : t.getFullYear() - 1; };
+const kLabel = o => (KOPT.find(k => k[2] === o) || ['?'])[0];
+const kidsSum = () => S.kids.length;
 const toKana = s => String(s).normalize('NFKC').replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60)).replace(/\s+/g, ' ').trim();
 const isKana = s => /^[ぁ-ゖー・ 　]+$/.test(toKana(s));
 function kidsText(){
-  const p = [];
-  if(S.kidsLow) p.push('小学低学年'+S.kidsLow);
-  if(S.kidsInfant) p.push('幼児'+S.kidsInfant);
-  if(S.kidsBaby) p.push('乳児'+S.kidsBaby);
-  return p.length ? '（うち '+p.join('・')+'）' : '';
+  const p = S.kids.slice().sort((a,b)=>b-a).map(kLabel);
+  return p.length ? '（うち お子様 '+p.join('・')+'）' : '';
 }
 function renderKids(){
   const max = S.people ? S.people - 1 : 0;
   // 人数を減らした時は子どもの数を合わせて減らす
-  ['kidsBaby','kidsInfant','kidsLow'].forEach(k=>{ while(kidsSum() > max && S[k] > 0) S[k]--; });
-  document.querySelectorAll('.step').forEach(el=>{
-    const k = el.dataset.k, [minus, plus] = el.querySelectorAll('button');
-    el.querySelector('b').textContent = S[k];
-    minus.disabled = S[k] <= 0;
-    plus.disabled = kidsSum() >= max;
-  });
+  if(S.kids.length > max) S.kids = S.kids.slice(0, max);
+  S.kidsLow = S.kids.filter(o => o > 6).length;
+  S.kidsInfant = S.kids.filter(o => o > 1 && o <= 6).length;
+  S.kidsBaby = S.kids.filter(o => o <= 1).length;
+  $('kgrid').innerHTML = KOPT.map(k => `<button type="button" data-ko="${k[2]}"${S.kids.length >= max ? ' disabled' : ''}>${k[0]}${k[1] ? '<small>'+k[1]+'</small>' : ''}</button>`).join('');
+  $('kchips').innerHTML = S.kids.map((o,i) => ({o,i})).sort((a,b)=>b.o-a.o).map(x => `<button type="button" data-kx="${x.i}">${kLabel(x.o)} ×</button>`).join('');
 }
 let D = null, idToken = null, monthIdx = 0, months = [], isFriend = true;
 
@@ -297,7 +302,7 @@ async function submit(){
   try{
     const email = isFriend ? '' : $('email').value.trim();
     const r = await api({ action:'reserve', date:S.date, time:S.time, people:S.people, seat:S.seat,
-      kidsLow:S.kidsLow, kidsInfant:S.kidsInfant, kidsBaby:S.kidsBaby, plan:S.plan,
+      kidsLow:S.kidsLow, kidsInfant:S.kidsInfant, kidsBaby:S.kidsBaby, kidYears:S.kids.map(o => FY() - o), plan:S.plan,
       name:toKana($('name').value), phone:$('phone').value, note:$('note').value, email });
     // 予約内容の控え：メール送信済みならそれで完了。それ以外はLINEのトーク→お店から送信の順で試す
     let sent = r.mailed ? 'mail' : '';
@@ -370,11 +375,8 @@ async function main(){
   $('maxP').textContent = D.maxPeople + 1;
   opts($('people'), Array.from({length:D.maxPeople},(_,i)=>i+1), 'people');
   opts($('seat'), ['座敷','イス','希望なし'], 'seat');
-  document.querySelectorAll('.step').forEach(el=>{
-    const k = el.dataset.k, [minus, plus] = el.querySelectorAll('button');
-    minus.onclick = ()=>{ if(S[k]>0){ S[k]--; update(); } };
-    plus.onclick = ()=>{ if(S.people && kidsSum() < S.people-1){ S[k]++; update(); } };
-  });
+  $('kgrid').onclick = e=>{ const b=e.target.closest('[data-ko]'); if(!b||b.disabled) return; if(S.people && kidsSum() < S.people-1){ S.kids.push(Number(b.dataset.ko)); update(); } };
+  $('kchips').onclick = e=>{ const b=e.target.closest('[data-kx]'); if(!b) return; S.kids.splice(Number(b.dataset.kx),1); update(); };
   renderKids();
 
   if(D.customer){ $('newUser').classList.add('hide'); $('knownUser').classList.remove('hide'); $('knownName').textContent = D.customer.name; }
