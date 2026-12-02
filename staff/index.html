@@ -9,13 +9,13 @@
 <style>
   :root{--ink:#222;--sub:#777;--line:#e4e4e0;--bg:#f6f6f3;--soft:#efefea;--acc:#c0504d}
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  body{margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);font-size:16px}
+  body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;margin:0;font-family:-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);font-size:16px}
   header{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:10px}
   header h1{margin:0;font-size:18px;flex:1;letter-spacing:.05em}
   header button{border:0;background:none;font-size:15px;color:var(--acc);padding:4px 0}
   main{padding:12px 16px 80px;max-width:560px;margin:0 auto}
   .hello{font-size:13px;color:var(--sub);margin:0 0 10px}
-  input{width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;font-size:16px;font-family:inherit;background:#fff}
+  input{-webkit-user-select:text;user-select:text;width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;font-size:16px;font-family:inherit;background:#fff}
   .cats{display:flex;gap:6px;overflow-x:auto;margin:10px 0 12px;padding-bottom:4px}
   .cats button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 14px;font-size:14px;color:var(--ink)}
   .cats button.sel{background:var(--ink);border-color:var(--ink);color:#fff}
@@ -30,7 +30,7 @@
   .chk .box{flex:none;width:22px;height:22px;border:2px solid var(--acc);border-radius:5px;margin-top:3px;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff}
   .chk.on .box{background:var(--acc)}
   .chk.on .t{color:var(--sub);text-decoration:line-through}
-  .page img{width:100%;border-radius:8px;margin:8px 0}
+  .page img{pointer-events:none;width:100%;border-radius:8px;margin:8px 0}
   .vid{position:relative;padding-top:56.25%;margin:8px 0}
   .vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:8px}
   .msg{text-align:center;padding:40px 10px;color:var(--sub);line-height:1.8}
@@ -73,6 +73,7 @@ function msg(html){ $('back').hidden = true; $('ttl').textContent = 'セルン �
 function render(d){
   D = d;
   if(d.status === 'ok') return showList();
+  if(d.status === 'pending' && d.again) return msg(esc(d.name) + ' さん、しばらく使っていなかったため、もう一度オーナーの許可が必要です。<br>オーナーに申請を送りました。<br>OKの連絡が来たら、もう一度開いてください。');
   if(d.status === 'pending') return msg(esc(d.name) + ' さん、申請を受け付けました。<br>オーナーがOKにしたら見られるようになります。<br>OKの連絡が来たら、もう一度開いてください。');
   if(d.status === 'stopped') return msg('このアカウントでは見られません。<br>オーナーに確認してください。');
   $('app').innerHTML = '<div class="card"><b>はじめての方へ</b><p style="font-size:14px;line-height:1.7;color:#555">セルンのスタッフだけが見られるページです。名前を入れて申請してください。オーナーがOKにしたら見られるようになります。</p>'
@@ -121,6 +122,7 @@ function openPage(id){
   const p = D.pages.find(x => x.id === id);
   if(!p) return;
   $('back').hidden = false; $('ttl').textContent = p.cat;
+  api({ action:'view', id }).catch(() => {});
   let h = '<div class="page"><h2>' + esc(p.title) + '</h2><div class="meta">更新 ' + esc(p.updated) + '</div>';
   p.blocks.forEach(b => {
     if(b.t === 'text') h += textBlock(b.v);
@@ -169,6 +171,7 @@ async function main(){
     msg(esc(e.message || 'エラーが発生しました') + '<br><br>LINEのグループにあるリンクから開き直してください。');
   }
 }
+['copy','cut','contextmenu','dragstart'].forEach(ev => document.addEventListener(ev, e => { if(!(e.target && e.target.tagName === 'INPUT')) e.preventDefault(); }));
 window.addEventListener('popstate', () => { if(D && D.status === 'ok') showList(); });
 main();
 </script>
