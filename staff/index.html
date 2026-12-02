@@ -157,6 +157,13 @@ async function main(){
     }
     sessionStorage.removeItem('serunStaffRelogin');
     idToken = liff.getIDToken();
+    const target = new URLSearchParams(location.search).get('approve');
+    if(target){
+      const a = await api({ action:'approve', target });
+      history.replaceState(null, '', location.pathname);
+      msg('✅ ' + esc(a.target) + ' さんを許可しました。<br>' + (a.was === 'OK' ? '（もともと許可済みでした）<br>' : '') + '本人に「もう一度開いて」と伝えてください。<br><br><button class="btn" onclick="location.reload()">マニュアルを見る</button>');
+      return;
+    }
     render(await api({ action:'init' }));
   }catch(e){
     msg(esc(e.message || 'エラーが発生しました') + '<br><br>LINEのグループにあるリンクから開き直してください。');
