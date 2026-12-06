@@ -38,6 +38,8 @@
   .btn{display:block;width:100%;margin-top:12px;border:0;border-radius:10px;padding:13px;font-size:16px;background:var(--ink);color:#fff;font-weight:bold}
   .btn:disabled{background:#bbb}
   .empty{color:var(--sub);text-align:center;padding:20px}
+  .sub{font-size:13px;font-weight:bold;color:var(--acc);margin:10px 0 6px}
+  .item.poster{border-left:4px solid var(--acc)}
 </style>
 </head>
 <body>
@@ -48,6 +50,8 @@ const LIFF_ID = '2011913050-f55WGZXV';
 const GAS_URL = 'https://script.google.com/macros/s/AKfycbwcIJeeAApBf0kzG-HqJmj1ytYr_uJgtj-U7Bpxb6sEaN51_VH4oreo9FKZZgaaY31Y/exec';
 let idToken = '', D = null, CAT = 'すべて', Q = '';
 const $ = id => document.getElementById(id);
+const PFX = '【張り紙】';
+const ttl = t => String(t == null ? '' : t).replace(/^【張り紙】\s*/, '');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 async function api(body){
@@ -111,9 +115,16 @@ function drawList(){
   let h = '';
   Object.keys(groups).forEach(c => {
     h += '<div class="sec">' + esc(c) + '</div>';
-    groups[c].sort((a,b) => a.order - b.order).forEach(p => {
-      h += '<button class="item" onclick="openPage(\'' + esc(p.id) + '\')">' + esc(p.title) + '<small>更新 ' + esc(p.updated) + '</small></button>';
-    });
+    const arr = groups[c].sort((a,b) => a.order - b.order);
+    const posters = arr.filter(p => String(p.title).indexOf(PFX) === 0);
+    const rest = arr.filter(p => String(p.title).indexOf(PFX) !== 0);
+    const item = (p, pos) => '<button class="item' + (pos ? ' poster' : '') + '" onclick="openPage(\'' + esc(p.id) + '\')">' + esc(ttl(p.title)) + '<small>更新 ' + esc(p.updated) + '</small></button>';
+    if(posters.length){
+      h += '<div class="sub">📌 店内張り紙達</div>';
+      posters.forEach(p => { h += item(p, true); });
+      if(rest.length) h += '<div class="sub">📖 マニュアル</div>';
+    }
+    rest.forEach(p => { h += item(p, false); });
   });
   $('list').innerHTML = h || '<div class="empty">見つかりませんでした</div>';
 }
@@ -123,7 +134,7 @@ function openPage(id){
   if(!p) return;
   $('back').hidden = false; $('ttl').textContent = p.cat;
   api({ action:'view', id }).catch(() => {});
-  let h = '<div class="page"><h2>' + esc(p.title) + '</h2><div class="meta">更新 ' + esc(p.updated) + '</div>';
+  let h = '<div class="page"><h2>' + esc(ttl(p.title)) + '</h2><div class="meta">更新 ' + esc(p.updated) + '</div>';
   p.blocks.forEach(b => {
     if(b.t === 'text') h += textBlock(b.v);
     else if(b.t === 'img') h += '<img loading="lazy" src="https://lh3.googleusercontent.com/d/' + encodeURIComponent(b.id) + '=w1200" alt="">';
