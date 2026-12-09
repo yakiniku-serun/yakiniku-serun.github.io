@@ -33,6 +33,7 @@
   .page img{pointer-events:none;width:100%;border-radius:8px;margin:8px 0}
   .vid{position:relative;width:100%;max-width:420px;aspect-ratio:9/16;margin:8px auto}
   .vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:8px}
+  .vid video{position:absolute;inset:0;width:100%;height:100%;border-radius:8px;background:#000;object-fit:contain}
   .msg{text-align:center;padding:40px 10px;color:var(--sub);line-height:1.8}
   .card{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
   .btn{display:block;width:100%;margin-top:12px;border:0;border-radius:10px;padding:13px;font-size:16px;background:var(--ink);color:#fff;font-weight:bold}
@@ -51,6 +52,11 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbwcIJeeAApBf0kzG-HqJmj1
 let idToken = '', D = null, CAT = 'すべて', Q = '';
 const $ = id => document.getElementById(id);
 const PFX = '【張り紙】';
+/* ドライブの動画IDごとに、このサイトに置いた動画ファイル（スマホ標準の再生画面で出す） */
+const LOCAL_VID = {
+  '1KDxM-kHzbMTLvZw0HYPkMZNBJRq-7Ua_': 'v/rule15.mp4',
+  '1L4pfrBsyGwGr1W7Vx5Gs--47wkjwZHFl': 'v/pointcard.mp4'
+};
 const ttl = t => String(t == null ? '' : t).replace(/^【張り紙】\s*/, '');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -138,7 +144,9 @@ function openPage(id){
   p.blocks.forEach(b => {
     if(b.t === 'text') h += textBlock(b.v);
     else if(b.t === 'img') h += '<img loading="lazy" src="https://lh3.googleusercontent.com/d/' + encodeURIComponent(b.id) + '=w1200" alt="">';
-    else if(b.t === 'video') h += '<div class="vid"><iframe src="https://drive.google.com/file/d/' + encodeURIComponent(b.id) + '/preview" allow="autoplay" allowfullscreen></iframe></div>';
+    else if(b.t === 'video') h += LOCAL_VID[b.id]
+      ? '<div class="vid"><video src="' + LOCAL_VID[b.id] + '" controls playsinline preload="metadata" controlslist="nodownload"></video></div>'
+      : '<div class="vid"><iframe src="https://drive.google.com/file/d/' + encodeURIComponent(b.id) + '/preview" allow="autoplay" allowfullscreen></iframe></div>';
   });
   $('app').innerHTML = h + '</div>';
   window.scrollTo(0, 0);
