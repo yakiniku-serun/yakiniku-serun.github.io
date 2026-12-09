@@ -17,8 +17,8 @@
   .hello{font-size:13px;color:var(--sub);margin:0 0 10px}
   input{-webkit-user-select:text;user-select:text;width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;font-size:16px;font-family:inherit;background:#fff}
   .cats{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
-  .cats button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:10px 16px;font-size:16px;font-weight:600;color:var(--ink)}
-  .cats button.sel{background:var(--ink);border-color:var(--ink);color:#fff}
+  .cats button{flex:none;border:2px solid var(--c,#999);background:var(--b,#fff);border-radius:999px;padding:10px 16px;font-size:16px;font-weight:600;color:var(--c,#333)}
+  .cats button.sel{background:var(--c,#333);color:#fff}
   .sec{font-size:13px;color:var(--sub);margin:16px 0 6px}
   .item{display:block;width:100%;text-align:left;background:#fff;border:0;border-radius:12px;padding:14px;margin-bottom:8px;box-shadow:0 1px 3px rgba(0,0,0,.06);font-size:16px;color:var(--ink)}
   .item small{display:block;color:var(--sub);font-size:12px;margin-top:3px}
@@ -99,6 +99,12 @@ async function register(){
   catch(e){ alert(e.message); $('reg').disabled = false; $('reg').textContent = '申請する'; }
 }
 
+const CAT_COLOR = {
+  'すべて':['#333','#f0f0f0'], '新人さんのページ':['#2e7d32','#e8f5e9'], '店内張り紙達':['#c62828','#fdecea'],
+  'ホール':['#1565c0','#e3f0fc'], 'キッチン':['#e65100','#fff1e3'], '共通':['#6a1b9a','#f3e8f8'],
+  '掃除':['#00838f','#e0f5f6'], 'ドリンク':['#ad1457','#fce8f0'], 'その他':['#5d6d7e','#eef1f4']
+};
+const catStyle = c => { const k = CAT_COLOR[c] || ['#555','#f2f2f2']; return '--c:' + k[0] + ';--b:' + k[1]; };
 function showList(){
   $('back').hidden = true; $('ttl').textContent = 'セルン スタッフ';
   const pages = D.pages.slice().sort((a,b) => a.cat === b.cat ? a.order - b.order : 0);
@@ -107,7 +113,7 @@ function showList(){
   const list = pages.filter(hit);
   let h = '<p class="hello">' + esc(D.name) + ' さん</p>'
     + '<input id="q" type="search" placeholder="さがす（例：チヂミ、始業）" value="' + esc(Q) + '" oninput="Q=this.value.trim();drawList()">'
-    + '<div class="cats">' + cats.map(c => '<button class="' + (c === CAT ? 'sel' : '') + '" onclick="CAT=\'' + esc(c) + '\';showList()">' + esc(c) + '</button>').join('') + '</div>'
+    + '<div class="cats">' + cats.map(c => '<button class="' + (c === CAT ? 'sel' : '') + '" style="' + catStyle(c) + '" onclick="CAT=\'' + esc(c) + '\';showList()">' + esc(c) + '</button>').join('') + '</div>'
     + '<div id="list"></div>';
   $('app').innerHTML = h;
   drawList();
