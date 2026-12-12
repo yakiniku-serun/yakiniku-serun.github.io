@@ -41,6 +41,12 @@
   .empty{color:var(--sub);text-align:center;padding:20px}
   .sub{font-size:13px;font-weight:bold;color:var(--acc);margin:10px 0 6px}
   .item.poster{border-left:4px solid var(--acc)}
+  .lock{background:#fff;border-radius:12px;padding:22px 18px;box-shadow:0 1px 3px rgba(0,0,0,.06);text-align:center;border:2px solid #b8860b}
+  .lock .ic{font-size:44px;line-height:1}
+  .lock h3{margin:8px 0 6px;font-size:18px;color:#8a6500}
+  .lock p{font-size:14px;line-height:1.75;color:#555;margin:0 0 14px}
+  .lock input{text-align:center;font-size:22px;letter-spacing:.4em}
+  .lock .btn{background:#b8860b}
 </style>
 </head>
 <body>
@@ -102,18 +108,19 @@ async function register(){
 const CAT_COLOR = {
   'すべて':['#333','#f0f0f0'], '新人さんのページ':['#2e7d32','#e8f5e9'], '店内張り紙達':['#c62828','#fdecea'],
   'ホール':['#1565c0','#e3f0fc'], 'キッチン':['#e65100','#fff1e3'], '共通':['#6a1b9a','#f3e8f8'],
-  '掃除':['#00838f','#e0f5f6'], 'ドリンク':['#ad1457','#fce8f0'], 'その他':['#5d6d7e','#eef1f4']
+  '掃除':['#00838f','#e0f5f6'], 'ドリンク':['#ad1457','#fce8f0'], 'その他':['#5d6d7e','#eef1f4'],
+  'リーダー専用':['#8a6500','#fff6dc']
 };
+const LCAT = 'リーダー専用';
+const catLabel = c => c === LCAT ? (D.leader ? '👑 ' : '🔒 ') + c : c;
 const catStyle = c => { const k = CAT_COLOR[c] || ['#555','#f2f2f2']; return '--c:' + k[0] + ';--b:' + k[1]; };
 function showList(){
   $('back').hidden = true; $('ttl').textContent = 'セルン スタッフ';
   const pages = D.pages.slice().sort((a,b) => a.cat === b.cat ? a.order - b.order : 0);
-  const cats = ['すべて'].concat([...new Set(pages.map(p => p.cat))]);
-  const hit = p => (CAT === 'すべて' || p.cat === CAT) && (!Q || (p.title + JSON.stringify(p.blocks)).includes(Q));
-  const list = pages.filter(hit);
+  const cats = ['すべて'].concat([...new Set(pages.map(p => p.cat))].filter(c => c !== LCAT), [LCAT]);
   let h = '<p class="hello">' + esc(D.name) + ' さん</p>'
     + '<input id="q" type="search" placeholder="さがす（例：チヂミ、始業）" value="' + esc(Q) + '" oninput="Q=this.value.trim();drawList()">'
-    + '<div class="cats">' + cats.map(c => '<button class="' + (c === CAT ? 'sel' : '') + '" style="' + catStyle(c) + '" onclick="CAT=\'' + esc(c) + '\';showList()">' + esc(c) + '</button>').join('') + '</div>'
+    + '<div class="cats">' + cats.map(c => '<button class="' + (c === CAT ? 'sel' : '') + '" style="' + catStyle(c) + '" onclick="CAT=\'' + esc(c) + '\';showList()">' + esc(catLabel(c)) + '</button>').join('') + '</div>'
     + '<div id="list"></div>';
   $('app').innerHTML = h;
   drawList();
@@ -121,6 +128,7 @@ function showList(){
 }
 
 function drawList(){
+  if(CAT === LCAT && !D.leader) return drawLock();
   const pages = D.pages.filter(p => (CAT === 'すべて' || p.cat === CAT) && (!Q || (p.title + JSON.stringify(p.blocks)).includes(Q)));
   const groups = {};
   pages.forEach(p => (groups[p.cat] = groups[p.cat] || []).push(p));
@@ -138,7 +146,29 @@ function drawList(){
     }
     rest.forEach(p => { h += item(p, false); });
   });
-  $('list').innerHTML = h || '<div class="empty">見つかりませんでした</div>';
+  $('list').innerHTML = h || '<div class="empty">' + (CAT === LCAT && !Q ? 'まだページがありません' : '見つかりませんでした') + '</div>';
+}
+
+function drawLock(){
+  $('list').innerHTML = '<div class="lock"><div class="ic">🔒</div><h3>リーダー専用</h3>'
+    + '<p>リーダーのみ閲覧可能</p>'
+    + '<input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" placeholder="暗証番号">'
+    + '<button class="btn" id="pinb" onclick="unlock()">開く</button></div>';
+}
+
+async function unlock(){
+  const pin = $('pin').value.trim();
+  if(!pin){ alert('暗証番号を入れてください'); return; }
+  $('pinb').disabled = true; $('pinb').textContent = '確認中…';
+  try{
+    const r = await api({ action:'leader', pin });
+    D.leader = true;
+    D.pages = D.pages.filter(p => p.cat !== LCAT).concat(r.pages || []);
+    showList();
+  }catch(e){
+    alert(e.message);
+    $('pinb').disabled = false; $('pinb').textContent = '開く'; $('pin').value = '';
+  }
 }
 
 function openPage(id){
