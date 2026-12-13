@@ -135,6 +135,7 @@ function showList(){
   const cats = ['すべて'].concat([...new Set(pages.map(p => p.cat))].filter(c => c !== LCAT), [LCAT]);
   let h = '<p class="hello">' + esc(D.name) + ' さん</p>'
     + (D.owner ? '<button class="ownbtn" onclick="ownerScreen()">📣 お知らせを書く・確認した人を見る</button>' : '')
+    + (D.friendUrl ? '<div class="notice"><div class="nh">📩 セルン公式を友だち追加してください</div><div class="nt">お店からのお知らせがLINEに届くようになります。追加したら、このページを開き直してください。</div><button class="btn" onclick="addFriend()">友だち追加する</button></div>' : '')
     + noticeCards()
     + '<input id="q" type="search" placeholder="さがす（例：チヂミ、始業）" value="' + esc(Q) + '" oninput="Q=this.value.trim();drawList()">'
     + '<div class="cats">' + cats.map(c => '<button class="' + (c === CAT ? 'sel' : '') + '" style="' + catStyle(c) + '" onclick="CAT=\'' + esc(c) + '\';showList()">' + esc(catLabel(c)) + '</button>').join('') + '</div>'
@@ -142,6 +143,11 @@ function showList(){
   $('app').innerHTML = h;
   drawList();
   window.scrollTo(0, 0);
+}
+
+function addFriend(){
+  try{ liff.openWindow({ url: D.friendUrl, external: false }); }
+  catch(_){ location.href = D.friendUrl; }
 }
 
 /* まだ確認していないお知らせ（確認しましたを押すまで一番上に出る） */
