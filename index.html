@@ -160,9 +160,11 @@ const MAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // 予約の経路：リンクの ?src=gmap などを読む（LINEログインで画面が切り替わっても消えないよう保存）
 const SRC = (()=>{
   const p = new URLSearchParams(location.search);
-  let s = p.get('src');
   const st = p.get('liff.state');
-  if(!s && st && st.indexOf('?') >= 0) s = new URLSearchParams(st.slice(st.indexOf('?'))).get('src');
+  const q = (st && st.indexOf('?') >= 0) ? new URLSearchParams(st.slice(st.indexOf('?'))) : null;
+  const get = k => p.get(k) || (q && q.get(k));
+  let s = get('src');
+  if(!s && get('utm_source') === 'ig') s = 'insta'; // インスタのプロフィールのリンクは自動で utm_source=ig が付く
   try{
     if(s) sessionStorage.setItem('serunSrc', s);
     else s = sessionStorage.getItem('serunSrc');
@@ -315,7 +317,7 @@ async function submit(){
   try{
     const email = isFriend ? '' : $('email').value.trim();
     const r = await api({ action:'reserve', date:S.date, time:S.time, people:S.people, seat:S.seat,
-      kidsLow:S.kidsLow, kidsInfant:S.kidsInfant, kidsBaby:S.kidsBaby, kidYears:S.kids.map(o => FY() - o), plan:S.plan, src:SRC,
+      kidsLow:S.kidsLow, kidsInfant:S.kidsInfant, kidsBaby:S.kidsBaby, kidYears:S.kids.map(o => FY() - o), plan:S.plan, src:(SRC || (liff.isInClient() ? 'lineapp' : '')),
       name:toKana($('name').value), phone:$('phone').value, note:$('note').value, email });
     // 予約内容の控え：メール送信済みならそれで完了。それ以外はLINEのトーク→お店から送信の順で試す
     let sent = r.mailed ? 'mail' : '';
