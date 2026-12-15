@@ -157,6 +157,19 @@ const GAS_URL = 'https://script.google.com/macros/s/AKfycbxUFZ-BWEUNmgomLOvinJuI
 const SHOP_TEL = '078-927-0021';
 const MAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// 予約の経路：リンクの ?src=gmap などを読む（LINEログインで画面が切り替わっても消えないよう保存）
+const SRC = (()=>{
+  const p = new URLSearchParams(location.search);
+  let s = p.get('src');
+  const st = p.get('liff.state');
+  if(!s && st && st.indexOf('?') >= 0) s = new URLSearchParams(st.slice(st.indexOf('?'))).get('src');
+  try{
+    if(s) sessionStorage.setItem('serunSrc', s);
+    else s = sessionStorage.getItem('serunSrc');
+  }catch(_){}
+  return s || '';
+})();
+
 const $ = id => document.getElementById(id);
 const WEEK = ['日','月','火','水','木','金','土'];
 const S = { date:null, time:null, people:null, seat:null, kids:[], kidsLow:0, kidsInfant:0, kidsBaby:0, plan:'' };
@@ -302,7 +315,7 @@ async function submit(){
   try{
     const email = isFriend ? '' : $('email').value.trim();
     const r = await api({ action:'reserve', date:S.date, time:S.time, people:S.people, seat:S.seat,
-      kidsLow:S.kidsLow, kidsInfant:S.kidsInfant, kidsBaby:S.kidsBaby, kidYears:S.kids.map(o => FY() - o), plan:S.plan,
+      kidsLow:S.kidsLow, kidsInfant:S.kidsInfant, kidsBaby:S.kidsBaby, kidYears:S.kids.map(o => FY() - o), plan:S.plan, src:SRC,
       name:toKana($('name').value), phone:$('phone').value, note:$('note').value, email });
     // 予約内容の控え：メール送信済みならそれで完了。それ以外はLINEのトーク→お店から送信の順で試す
     let sent = r.mailed ? 'mail' : '';
