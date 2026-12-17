@@ -35,6 +35,22 @@
   .vid{position:relative;width:100%;max-width:420px;aspect-ratio:9/16;margin:8px auto}
   .vid iframe{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:8px}
   .vid video{position:absolute;inset:0;width:100%;height:100%;border-radius:8px;background:#000;object-fit:contain}
+  .vp{margin:8px auto;max-width:560px}
+  .vp .vid{max-width:none;margin:0;aspect-ratio:var(--ar,9/16);max-height:70vh;cursor:pointer}
+  .vp .vid video{border-radius:8px 8px 0 0}
+  .vp .big{position:absolute;left:50%;top:50%;min-width:72px;height:72px;transform:translate(-50%,-50%);border-radius:36px;background:rgba(0,0,0,.55);color:#fff;font-size:30px;display:flex;align-items:center;justify-content:center;pointer-events:none}
+  .vp.playing .big{display:none}
+  .vp .big.ld{padding:0 20px;font-size:15px}
+  .vbar{background:#222;border-radius:0 0 8px 8px;padding:4px 10px 10px}
+  .vrow{display:flex;align-items:center;gap:8px}
+  .vrow+.vrow{margin-top:4px}
+  .vbar button.fs{margin-left:auto;font-size:13px;background:#3a3a3a}
+  .vbar button{flex:1;border:0;background:#3a3a3a;color:#fff;border-radius:8px;height:40px;min-width:44px;padding:0 8px;font-size:15px;font-weight:bold}
+  .vbar button.pp{flex:1.4;font-size:18px;background:var(--acc)}
+  .vbar input[type=range]{flex:1;min-width:40px;padding:0;border:0;background:none;accent-color:var(--acc);height:28px}
+  .vp:fullscreen{background:#000;display:flex;flex-direction:column;justify-content:center;padding:8px}
+  .vp:fullscreen .vid{max-height:calc(100vh - 70px)}
+  .vbar .tm{flex:none;color:#ddd;font-size:12px;min-width:68px;text-align:center;font-variant-numeric:tabular-nums}
   .msg{text-align:center;padding:40px 10px;color:var(--sub);line-height:1.8}
   .card{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
   .btn{display:block;width:100%;margin-top:12px;border:0;border-radius:10px;padding:13px;font-size:16px;background:var(--ink);color:#fff;font-weight:bold}
@@ -271,12 +287,57 @@ function openPage(id){
   p.blocks.forEach(b => {
     if(b.t === 'text') h += textBlock(b.v);
     else if(b.t === 'img') h += '<img loading="lazy" src="https://lh3.googleusercontent.com/d/' + encodeURIComponent(b.id) + '=w1200" alt="">';
-    else if(b.t === 'video') h += LOCAL_VID[b.id]
-      ? '<div class="vid"><video src="' + LOCAL_VID[b.id] + '" controls playsinline preload="metadata" controlslist="nodownload"></video></div>'
-      : '<div class="vid"><iframe src="https://drive.google.com/file/d/' + encodeURIComponent(b.id) + '/preview" allow="autoplay" allowfullscreen></iframe></div>';
+    else if(b.t === 'video') h += vpHTML(b.id);
   });
   $('app').innerHTML = h + '</div>';
+  document.querySelectorAll('.vp').forEach(w => { vpInit(w); if(w.dataset.drive) vpLoad(w); });
   window.scrollTo(0, 0);
+}
+
+/* 動画：ボタンは動画の下（字幕にかぶらない） */
+function vpHTML(id){
+  const src = LOCAL_VID[id];
+  return '<div class="vp"' + (src ? '' : ' data-drive="' + esc(id) + '"') + '><div class="vid" onclick="vpToggle(this)">'
+    + '<video' + (src ? ' src="' + src + '"' : '') + ' playsinline preload="metadata" controlslist="nodownload"></video><div class="big">' + (src ? '▶' : '…') + '</div></div>'
+    + '<div class="vbar"><div class="vrow"><input type="range" min="0" max="1000" value="0" oninput="vpSeek(this)"><span class="tm">0:00 / 0:00</span></div>'
+    + '<div class="vrow"><button onclick="vpSkip(this,-10)">−10秒</button><button class="pp" onclick="vpToggle(this)">▶</button>'
+    + '<button onclick="vpSkip(this,10)">+10秒</button><button class="fs" onclick="vpFull(this)">全画面</button></div></div></div>';
+}
+/* ドライブの動画はスタッフAPIから受け取る（名簿OKの人だけ） */
+async function vpLoad(w){
+  const big = w.querySelector('.big'), v = w.querySelector('video');
+  big.textContent = '読み込み中…'; big.classList.add('ld');
+  try{
+    const r = await api({ action:'video', id: w.dataset.drive });
+    const bin = atob(r.b64), u = new Uint8Array(bin.length);
+    for(let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    v.src = URL.createObjectURL(new Blob([u], { type: r.mime || 'video/mp4' }));
+    big.textContent = '▶'; big.classList.remove('ld');
+  }catch(e){
+    /* まだ使えない時は今までのドライブの再生画面に戻す */
+    w.outerHTML = '<div class="vid"><iframe src="https://drive.google.com/file/d/' + encodeURIComponent(w.dataset.drive) + '/preview" allow="autoplay" allowfullscreen></iframe></div>';
+  }
+}
+const vpOf = el => el.closest('.vp');
+const vpT = t => { t = Math.max(0, Math.floor(t || 0)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+function vpInit(w){
+  const v = w.querySelector('video'), r = w.querySelector('input'), tm = w.querySelector('.tm'), pp = w.querySelector('.pp');
+  const upd = () => { tm.textContent = vpT(v.currentTime) + ' / ' + vpT(v.duration); if(!w._drag && v.duration) r.value = Math.round(v.currentTime / v.duration * 1000); };
+  v.addEventListener('loadedmetadata', () => { if(v.videoWidth) w.querySelector('.vid').style.setProperty('--ar', v.videoWidth + '/' + v.videoHeight); upd(); });
+  v.addEventListener('timeupdate', upd);
+  v.addEventListener('play', () => { w.classList.add('playing'); pp.textContent = '❚❚'; });
+  v.addEventListener('pause', () => { w.classList.remove('playing'); pp.textContent = '▶'; });
+  v.addEventListener('ended', () => { w.classList.remove('playing'); pp.textContent = '↻'; });
+  r.addEventListener('pointerdown', () => { w._drag = true; });
+  r.addEventListener('change', () => { w._drag = false; });
+}
+function vpToggle(el){ const w = vpOf(el), v = w.querySelector('video'); if(!v.src){ if(w._err) alert(w._err); return; } if(v.paused || v.ended) v.play(); else v.pause(); }
+function vpSkip(el, s){ const v = vpOf(el).querySelector('video'); v.currentTime = Math.min(Math.max(0, v.currentTime + s), v.duration || 0); }
+function vpSeek(el){ const v = vpOf(el).querySelector('video'); if(v.duration) v.currentTime = el.value / 1000 * v.duration; }
+function vpFull(el){
+  const w = vpOf(el), v = w.querySelector('video');
+  if(w.requestFullscreen) w.requestFullscreen().catch(() => { if(v.webkitEnterFullscreen) v.webkitEnterFullscreen(); });
+  else if(v.webkitEnterFullscreen) v.webkitEnterFullscreen();
 }
 
 function textBlock(v){
