@@ -29,6 +29,9 @@
   .cal .d.off{color:#d0d0d0!important;background:#f1f1ee}
   .cal .d.closed{color:#d0d0d0!important;background:#f1f1ee;text-decoration:line-through}
   .cal .d.sel{background:var(--main);color:#fff!important}
+  .cal .d.tel{background:#f1f1ee;color:#999!important;border:1px dashed #cfcfc8;cursor:pointer;line-height:1.1}
+  .cal .d.tel small{display:block;font-size:9px}
+  .opt.tel{background:#f1f1ee;color:#999;border-style:dashed}
   .grid{display:grid;gap:8px}
   .g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g6{grid-template-columns:repeat(6,1fr)}
   .opt{border:1px solid var(--line);background:#fff;border-radius:8px;padding:10px 0;font-size:14px;text-align:center;cursor:pointer;color:var(--ink)}
@@ -86,12 +89,14 @@
     </div>
     <div class="cal" id="cal"></div>
     <div id="weekendNote" class="warn hide"></div>
+    <div id="telDay" class="warn hide"></div>
     <div class="note">前日・当日のご予約は<span class="tel js-tel">お電話</span>でお願いします</div>
   </div>
 
   <div class="card">
     <h2>時間</h2>
     <div class="grid g4" id="slots"></div>
+    <div id="telTime" class="warn hide"></div>
     <div id="planBox" class="hide" style="margin-top:12px">
       <div class="note" style="margin:0 0 6px">ご利用時間をお選びください</div>
       <div class="grid" style="grid-template-columns:1fr" id="plan"></div>
@@ -247,9 +252,9 @@ function renderCal(){
     const key = `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
     const info = map[key], dow = new Date(y,m-1,d).getDay();
     let cls = 'd ' + (dow===0||(info&&info.holiday)?'sun':dow===6?'sat':'');
-    if(!info) cls += ' off'; else if(info.closed) cls += ' closed'; else cls += ' ok';
+    if(!info) cls += ' off'; else if(info.closed) cls += ' closed'; else if(info.tel) cls += ' tel'; else cls += ' ok';
     if(S.date===key) cls += ' sel';
-    html += `<div class="${cls}" data-date="${info&&!info.closed?key:''}">${d}</div>`;
+    html += info&&info.tel ? `<div class="${cls}" data-tel="1">${d}<small>☎</small></div>` : `<div class="${cls}" data-date="${info&&!info.closed?key:''}">${d}</div>`;
   }
   $('cal').innerHTML = html;
 }
@@ -258,6 +263,7 @@ function opts(el, list, key, fmt){
   el.innerHTML = list.map(v=>`<div class="opt" data-v="${v}">${fmt?fmt(v):v}</div>`).join('');
   el.onclick = e=>{
     const t = e.target.closest('.opt'); if(!t) return;
+    if(t.classList.contains('tel')) return; // 電話のみの時間は選べない
     S[key] = isNaN(t.dataset.v) || key!=='people' ? t.dataset.v : Number(t.dataset.v);
     [...el.children].forEach(c=>c.classList.toggle('sel', c===t));
     update();
@@ -285,9 +291,16 @@ function renderPlan(day){
   $('plan').innerHTML = items.map(i=>`<div class="opt ${S.plan===i.v?'sel':''}" data-p="${i.v}">${i.t}</div>`).join('');
   $('plan').onclick = e=>{ const t=e.target.closest('.opt'); if(!t) return; S.plan=t.dataset.p; update(); };
 }
+// 電話のみの日時の案内（予約が多い日時はネット予約を止めて電話へ）
+const telMsg = () => `${D.telNote || 'ご予約が多くなっているため、この日時はお電話でお願いいたします'}<br>📞 <a class="tel" href="tel:${SHOP_TEL}">${SHOP_TEL}</a>`;
 function update(){
   renderKids();
   const day = S.date && D.days.find(d=>d.date===S.date);
+  const telS = (day && day.telSlots) || [];
+  [...$('slots').children].forEach(c=>{ const on = telS.indexOf(c.dataset.v)>=0; c.classList.toggle('tel', on); c.textContent = c.dataset.v + (on?' ☎':''); });
+  if(S.time && telS.indexOf(S.time)>=0){ S.time = null; [...$('slots').children].forEach(c=>c.classList.remove('sel')); }
+  $('telTime').classList.toggle('hide', !telS.length);
+  if(telS.length) $('telTime').innerHTML = '☎マークの時間：' + telMsg();
   $('weekendNote').classList.toggle('hide', !(day && day.limited));
   const dk = (D.drinkUntil||'18:30');
   const base = `土日祝はお席のご利用時間を<b>${limitLabel()}</b>でご協力をお願いしております。${freeHour()}時以降のご入店の場合、時間制限はございません。<br>🍺 ${dk}までのご入店で<b>1時間以内にご退席</b>いただくと、<b>1名様分のドリンクが無料</b>になります。`;
@@ -384,7 +397,9 @@ async function main(){
   renderCal();
   $('prev').onclick = ()=>{ monthIdx--; renderCal(); };
   $('next').onclick = ()=>{ monthIdx++; renderCal(); };
-  $('cal').onclick = e=>{ const t=e.target.closest('.d'); if(!t||!t.dataset.date) return; S.date=t.dataset.date; renderCal(); update(); };
+  $('cal').onclick = e=>{ const t=e.target.closest('.d'); if(!t) return;
+    if(t.dataset.tel){ $('telDay').innerHTML = '☎ ' + telMsg(); $('telDay').classList.remove('hide'); return; }
+    if(!t.dataset.date) return; $('telDay').classList.add('hide'); S.date=t.dataset.date; renderCal(); update(); };
 
   opts($('slots'), D.slots, 'time');
   $('maxP').textContent = D.maxPeople + 1;
